@@ -48,9 +48,8 @@ const findLatestSession = (contextKey) => {
     const files = fs.readdirSync(chatHistoryDir).filter(f => f.endsWith(suffix));
     if (files.length === 0) return null;
 
-    files.sort((a, b) => {
-        return fs.statSync(path.join(chatHistoryDir, b)).mtimeMs - fs.statSync(path.join(chatHistoryDir, a)).mtimeMs;
-    });
+    // Newest by name (YYYY-MM-DD_NNN_…), not mtime: editing or copying an old log must not make it "current".
+    files.sort((a, b) => b.localeCompare(a));
 
     const latestFile = files[0];
     const mtimeMs = fs.statSync(path.join(chatHistoryDir, latestFile)).mtimeMs;
