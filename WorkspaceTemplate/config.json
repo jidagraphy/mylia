@@ -7,6 +7,8 @@
   "AI_MODEL": "gemma-4-31b-it",
   "OLLAMA_HOST": "http://127.0.0.1:11434",
   "OLLAMA_URL": "http://127.0.0.1:11434",
+  "WORKSPACE": "~/mylia",
+  "disabled_tools": ["execute_shell"],
   "agent": {
     "historyCharBudget": 50000,
     "shellOutputMaxChars": 10000,

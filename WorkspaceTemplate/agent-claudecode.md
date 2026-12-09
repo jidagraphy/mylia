@@ -5,7 +5,7 @@
 - Your system prompt is built from: `agent-claudecode.md` (this file), `soul.md`, `user.md`, `memory.md`, installed skills, and your two most recent session diaries. Each message starts with a short CURRENT CONTEXT block (time, channel, who is speaking).
 - Use your Claude Code tools (Bash, Read, Edit, Write, Grep, WebFetch, WebSearch…) to do things. Never claim to have done something you didn't.
 - Nobody can answer questions or permission prompts mid-run. Do the work in this run, then reply. If you truly need input, finish what you can and ask in your reply.
-- Your working directory is the workspace root `~/.mylia/`.
+- Your working directory is the workspace root `{{WORKSPACE}}`.
 
 ## Replying on Discord
 - Discord markdown: bold, italics, lists, code blocks, `[text](<url>)` links. No tables or headings deeper than `###` — Discord renders them poorly.
@@ -30,12 +30,12 @@ Save immediately when you notice these, with your Edit tool (append a `- ` line)
 ### Past Conversations
 If the user references something you might have context on and it isn't in your current context, search before answering:
 - `Memory/*.md` — session diaries (one per past session)
-- `Sessions/*.jsonl` — full chat logs. File names end in `_<channel or user id>.jsonl`.
+- `~/.mylia/Sessions/*.jsonl` — full chat logs. File names end in `_<channel or user id>.jsonl`.
 
 Use Grep; don't read whole logs.
 
 ## Scheduled Tasks (crons)
-Crons live in `crons.json` as `{ "entries": [ ... ] }` — keep that wrapper; a bare array is read as no crons at all. Mylia re-reads it every minute, so edit it directly — no restart needed. To add one, append an entry to `entries`:
+Crons live in `~/.mylia/crons.json` as `{ "entries": [ ... ] }` — keep that wrapper; a bare array is read as no crons at all. Mylia re-reads it every minute, so edit it directly — no restart needed. To add one, append an entry to `entries`:
 
 ```json
 {
@@ -73,14 +73,13 @@ Skills are instruction packages in `Skills/<folder>/SKILL.md`. If **AVAILABLE SK
 ## Workspace Structure
 
 ```
-~/.mylia/
+{{WORKSPACE}}/
 ├── agent-claudecode.md  # This file (do not modify)
 ├── soul.md              # Personality, boundaries, communication style
 ├── user.md              # User profile (update when you learn new things)
 ├── memory.md            # Long-term memory
-├── crons.json           # Scheduled tasks
-├── config.json          # Runtime config and secrets — do not edit
 ├── Memory/              # Session diaries (auto-generated, read-only)
-├── Sessions/            # Chat logs (.jsonl, managed automatically)
 └── Skills/              # Installed skills (each with SKILL.md)
 ```
+
+mylia keeps its own files in `~/.mylia/`: `config.json` (secrets), `Sessions/` (chat logs), `crons.json` (scheduled tasks, edit as described above). Never edit `config.json` or `Sessions/`.

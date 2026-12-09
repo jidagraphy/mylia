@@ -2,8 +2,9 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 
-const WORKSPACE_PATH = path.join(os.homedir(), '.mylia');
-const CONFIG_FILE = path.join(WORKSPACE_PATH, 'config.json');
+// mylia's own folder (config, logs, sessions, crons). The agent's workspace is set by `WORKSPACE` in config.
+const MYLIA_HOME = path.join(os.homedir(), '.mylia');
+const CONFIG_FILE = path.join(MYLIA_HOME, 'config.json');
 
 const getConfig = () => {
     if (!fs.existsSync(CONFIG_FILE)) {
@@ -28,6 +29,6 @@ const updateConfig = (newSettings) => {
 module.exports = {
     getConfig,
     updateConfig,
-    WORKSPACE_PATH,
+    MYLIA_HOME,
     CONFIG_FILE
 };

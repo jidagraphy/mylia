@@ -2,7 +2,7 @@ const { spawn, spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { getConfig } = require('../Utility/config');
-const { getWorkspacePath } = require('../Utility/workspaceSetup');
+const { getWorkspacePath, getMyliaHome } = require('../Utility/workspaceSetup');
 const { CATEGORIES } = require('../Utility/errorMessages');
 
 // Runs each turn through the official `claude` CLI in headless mode (`claude -p`).
@@ -10,7 +10,8 @@ const { CATEGORIES } = require('../Utility/errorMessages');
 // sends only the newest user message, ignores Mylia's tool list, and never returns tool_calls.
 
 const DEFAULT_TIMEOUT_SECONDS = 600;
-const sessionMapFile = path.join(getWorkspacePath(), 'claude_sessions.json');
+const sessionMapFile = path.join(getMyliaHome(), 'claude_sessions.json');
+// In the workspace, not mylia home: it's Claude Code's working directory, so Claude can read the images.
 const attachmentsDir = path.join(getWorkspacePath(), '.attachments');
 
 // Mylia session id → Claude Code session id. Keyed by Mylia's session (not channel), so /new and

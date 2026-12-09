@@ -38,7 +38,7 @@ const declaration = {
     type: "function",
     function: {
         name: "send_attachment",
-        description: "Queues a local file or image to be attached to your next reply in the Discord channel. Use this when the user asks you to share, post, or send a file or photo. Call it multiple times to attach multiple files in the same reply. Supports any file type up to 25MB. Relative paths resolve from the workspace root; ~ expands to home. Pair with `execute_shell screencapture` to send a screenshot, or with any file the user references on disk.",
+        description: "Queues a local file or image to be attached to your next reply in the Discord channel. Use this when the user asks you to share, post, or send a file or photo. Call it multiple times to attach multiple files in the same reply. Supports any file type up to 25MB. Relative paths resolve from the workspace root; ~ expands to home. Can send any file the user references on disk, or a screenshot taken with `execute_shell screencapture` if that tool is available.",
         parameters: {
             type: "object",
             properties: {

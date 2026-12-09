@@ -55,7 +55,7 @@ const declaration = {
     type: "function",
     function: {
         name: "view_image",
-        description: "Loads an image file from disk so you can visually inspect it on the next turn. Use this when the user references a local image file, or after capturing a screenshot (e.g. via execute_shell `screencapture ~/Desktop/shot.png`) to see what's on screen. Supported formats: png, jpg, jpeg, gif, webp, bmp, heic. Relative paths resolve from the workspace root; ~ expands to home.",
+        description: "Loads an image file from disk so you can visually inspect it on the next turn. Use this when the user references a local image file, or after capturing a screenshot (e.g. `screencapture ~/Desktop/shot.png` via execute_shell, if available) to see what's on screen. Supported formats: png, jpg, jpeg, gif, webp, bmp, heic. Relative paths resolve from the workspace root; ~ expands to home.",
         parameters: {
             type: "object",
             properties: {

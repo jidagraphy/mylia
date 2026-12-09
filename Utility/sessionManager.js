@@ -1,11 +1,11 @@
 const fs = require('fs');
 const path = require('path');
 
-const { getWorkspacePath } = require('./workspaceSetup');
+const { getWorkspacePath, getMyliaHome } = require('./workspaceSetup');
 const { getConfig } = require('./config');
 const { log } = require('./logger');
 
-const chatHistoryDir = path.join(getWorkspacePath(), 'Sessions');
+const chatHistoryDir = path.join(getMyliaHome(), 'Sessions');
 const INACTIVE_TIMEOUT = (getConfig()?.agent?.inactiveTimeoutHours || 24) * 60 * 60 * 1000; // safety fallback; primary compaction is agent-driven via compact_history
 
 // Map<contextKey, { sessionId, lastActivityTime }>

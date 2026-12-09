@@ -133,12 +133,12 @@ When improving, think about generalization — the skill should work across many
 
 ## Workspace Reference
 
-Your workspace root is `~/.mylia/`. Skills live at `Skills/<skill-name>/SKILL.md`.
+Skills live at `Skills/<skill-name>/SKILL.md` in your workspace (its path is in your system prompt). Relative paths resolve from the workspace root.
 
 Available tools that skills can reference:
-- `read_file` — Read any file (relative paths resolve from workspace root)
+- `read_file` — Read a file (relative paths resolve from workspace root)
 - `edit_file` — Append to or create a file (`newText`), or replace an exact match (`oldText` → `newText`). Auto-backs up to .bak
-- `execute_shell` — Run shell commands (30s timeout, 5000 char output limit)
+- `execute_shell` — Run shell commands (off by default; only if the user enabled it, so don't make a skill depend on it unless they have)
 - `web_fetch` — Fetch and clean a URL's content
 - `view_skill` — Read another skill's SKILL.md
 - `compact_history` — Summarize current session and start a new one

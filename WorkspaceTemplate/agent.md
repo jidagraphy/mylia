@@ -41,18 +41,18 @@ If the user's message references something you might have context on (a project,
 - If a tool fails, say so honestly. Do not fabricate results.
 
 ## Workspace Structure
-Your workspace root is `~/.mylia/`:
+Your workspace root is `{{WORKSPACE}}`:
 
 ```
-~/.mylia/
+{{WORKSPACE}}/
 ├── agent.md        # This file (do not modify)
 ├── soul.md         # Personality, boundaries, communication style
 ├── user.md         # User profile (update when you learn new things)
 ├── memory.md       # Long-term memory (persistent facts and observations)
-├── config.json     # Runtime config (provider, API keys, model)
 ├── Memory/         # Session diaries (auto-generated, read-only)
-├── Sessions/       # Session history (.jsonl, managed automatically)
 └── Skills/         # Installed skills (kebab-case folders, each with SKILL.md)
 ```
 
 Relative paths in `read_file`, `edit_file`, and `view_image` resolve from this root. Absolute paths are used as-is.
+
+mylia keeps its own files in `~/.mylia/` (config and secrets, chat logs, crons). Never edit them; use the cron tools for crons.

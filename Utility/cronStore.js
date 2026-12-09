@@ -1,9 +1,9 @@
 const fs = require('fs');
 const path = require('path');
-const { getWorkspacePath } = require('./workspaceSetup');
+const { getMyliaHome } = require('./workspaceSetup');
 const { error: logError } = require('./logger');
 
-const storePath = () => path.join(getWorkspacePath(), 'crons.json');
+const storePath = () => path.join(getMyliaHome(), 'crons.json');
 
 const loadEntries = () => {
     const file = storePath();

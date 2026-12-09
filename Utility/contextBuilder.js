@@ -1,7 +1,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { getWorkspacePath } = require('./workspaceSetup');
+const { getWorkspacePath, getMyliaHome } = require('./workspaceSetup');
 const { getInstalledSkills } = require('./skillManager');
 const { getConfig } = require('./config');
 const { getReplaySize, getLastUserMessageTimestamp, HISTORY_CHAR_BUDGET } = require('./historyStore');
@@ -20,8 +20,11 @@ const memoryDir = path.join(getWorkspacePath(), 'Memory');
 // and a system prompt that stays identical between turns (changing it would break Claude's prompt cache).
 const usesClaudeCode = () => getConfig()?.AI_PROVIDER === 'claudecode';
 
-const loadAgentIdentity = () =>
-    `=== AGENT ===\n${fs.readFileSync(usesClaudeCode() ? agentClaudeCodeMdPath : agentMdPath, 'utf-8').trim()}`;
+// {{WORKSPACE}} in agent.md is filled in here, so the prompt follows config's WORKSPACE without editing the file.
+const loadAgentIdentity = () => {
+    const agentText = fs.readFileSync(usesClaudeCode() ? agentClaudeCodeMdPath : agentMdPath, 'utf-8').trim();
+    return `=== AGENT ===\n${agentText.replaceAll('{{WORKSPACE}}', getWorkspacePath())}`;
+};
 
 const loadOptionalSection = (filePath, header) => {
     try {
@@ -215,7 +218,7 @@ const buildSystemInstruction = (turnContext = {}) => {
     const instruction = sections.join('\n\n');
 
     try {
-        fs.writeFileSync(path.join(getWorkspacePath(), '.latest_context'), instruction);
+        fs.writeFileSync(path.join(getMyliaHome(), '.latest_context'), instruction);
     } catch { /* best-effort debug dump */ }
 
     return instruction;

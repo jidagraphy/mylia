@@ -17,7 +17,7 @@ This is a work in progress project! Currently OpenRouter, Ollama, Gemini API and
 I welcome any feedback and suggestions!
 
 > [!NOTE]
-> `execute_shell` isn't sandboxed. It runs commands directly on your machine as the user running mylia, so give that user only the access you're comfortable with. In Claude Code mode, Claude Code's own tools are used instead.
+> `execute_shell` is now **off by default**. It isn't sandboxed: it runs commands directly on your machine as the user running mylia. To turn it on, remove it from `disabled_tools` in `config.json`. In Claude Code mode, Claude Code's own tools are used instead.
 
 ---
 
@@ -81,7 +81,7 @@ Of course you can use any other model the provider supports — set it in `confi
 npm install -g @jidagraphy/mylia
 ```
 
-On first run it creates a workspace at `~/.mylia/` with default config and templates.
+On first run it asks where to put the agent's workspace (default `~/mylia/`), then creates it with default templates. Config and mylia's own files go in `~/.mylia/`. See [Folders](#folders).
 
 ### 4. Configure
 
@@ -109,20 +109,39 @@ Once running, mention the bot in Discord to chat. Use `/new` to start a fresh se
 
 ---
 
-## Workspace (`~/.mylia/`)
+## Folders
+
+mylia uses two folders: the **workspace**, which belongs to the agent, and **`~/.mylia/`**, which belongs to mylia itself.
+
+### Workspace (default `~/mylia/`)
+
+The agent's files. You and the agent both edit these. Its location is `WORKSPACE` in `config.json`.
 
 | File / Folder | Purpose |
 |---------------|---------|
-| `agent.md` | System prompt — the AI's boundaries and instructions |
+| `agent.md` | System prompt — the AI's boundaries and instructions. `{{WORKSPACE}}` in it is replaced with the workspace path |
 | `agent-claudecode.md` | Used instead of `agent.md` with the Claude Code provider |
 | `soul.md` | Personality and tone |
 | `user.md` | Info about the primary user |
 | `memory.md` | Persistent long-term memory |
-| `config.json` | API keys, provider, model, and settings |
 | `Memory/` | Auto-generated session diaries |
-| `Sessions/` | Active connection states |
 | `Skills/` | Installed skill packages |
+
+The workspace is also the working directory for `execute_shell` and Claude Code.
+
+### mylia's own files (`~/.mylia/`)
+
+Config, secrets and runtime state. The agent shouldn't touch these.
+
+| File / Folder | Purpose |
+|---------------|---------|
+| `config.json` | API keys, provider, model, workspace location, and settings |
+| `Sessions/` | Chat logs (`.jsonl`) |
+| `crons.json` | Scheduled tasks |
 | `claude_sessions.json` | Claude Code provider only: which Claude session belongs to which mylia session |
+| `.log` / `.pid` | Daemon output (`mylia logs`) and process ID |
+
+**Upgrading from an older version:** if `config.json` has no `WORKSPACE`, everything stays in `~/.mylia/` as before. To split them, stop mylia, move `agent.md`, `agent-claudecode.md`, `soul.md`, `user.md`, `memory.md`, `Memory/` and `Skills/` into a new folder, and set `"WORKSPACE"` to it.
 
 ---
 
@@ -144,7 +163,7 @@ mylia install-skill <github-repo-url>
 
 | Tool | Description |
 |------|-------------|
-| `execute_shell` | Run shell commands on the host (configurable timeout) |
+| `execute_shell` | Run shell commands on the host, unsandboxed (configurable timeout). **Off by default** |
 | `web_fetch` | Fetch a web page as clean text |
 | `read_file` | Read any file |
 | `edit_file` | Append to a file, or replace an exact text match (auto-backs up to `.bak`) |
@@ -157,7 +176,7 @@ mylia install-skill <github-repo-url>
 | `list_crons` | List all scheduled entries |
 | `delete_cron` | Delete a scheduled entry |
 
-Tools can be disabled individually via `disabled_tools` in `config.json`.
+Tools can be disabled individually via `disabled_tools` in `config.json`. `execute_shell` starts out in that list; remove it to turn the shell on.
 
 ---
 
@@ -229,7 +248,7 @@ With `"AI_PROVIDER": "claudecode"`, mylia runs each message through the official
 
 - **Sessions:** each mylia session maps to one Claude Code session. `/new` (or the idle timeout) starts a fresh one; diaries are still written from mylia's own log.
 - **Crons:** `includeHistory: false` runs fresh; `true` continues that channel's Claude session. Set `"model"` on a cron to run it on a cheaper model.
-- **Isolation:** runs ignore your own Claude Code settings (global `CLAUDE.md`, hooks, plugins), so your personal setup doesn't leak into the persona. Claude Code's own auto-memory is off; `memory.md` stays the only memory. The working directory is `~/.mylia/`.
+- **Isolation:** runs ignore your own Claude Code settings (global `CLAUDE.md`, hooks, plugins), so your personal setup doesn't leak into the persona. Claude Code's own auto-memory is off; `memory.md` stays the only memory. The working directory is the workspace.
 - **Permissions:** runs use Claude Code's `auto` permission mode, where a classifier blocks risky actions. Failed runs are never retried automatically, since they may already have run commands.
 - **Terms:** this is meant for one person using their own subscription. Don't let other people use a bot that runs on your Claude login.
 

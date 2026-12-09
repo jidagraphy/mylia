@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { getWorkspacePath } = require('../Utility/workspaceSetup');
+const { getWorkspacePath, getMyliaHome } = require('../Utility/workspaceSetup');
 const { getFullHistory } = require('../Utility/historyStore');
 const { getSessionId } = require('../Utility/sessionManager');
 const { looseRegex } = require('../Utility/textMatch');
@@ -50,7 +50,7 @@ const handler = async ({ query }, { contextKey } = {}) => {
     }
 
     // The current session is skipped: it's already in the replay, and it contains the question being asked.
-    for (const file of list(path.join(ws, 'Sessions'), '.jsonl')) {
+    for (const file of list(path.join(getMyliaHome(), 'Sessions'), '.jsonl')) {
         const id = file.slice(0, -'.jsonl'.length);
         if (id === currentSessionId) continue;
         for (const m of getFullHistory(id)) {

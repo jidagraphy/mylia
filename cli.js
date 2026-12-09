@@ -5,10 +5,11 @@ const fs = require('fs');
 const path = require('path');
 
 const APP_DIR = path.resolve(__dirname);
-const { getConfig } = require('./Utility/config');
-const { setupWorkspaceEnvironment, getWorkspacePath } = require('./Utility/workspaceSetup');
-const PID_FILE = path.join(getWorkspacePath(), '.pid');
-const LOG_FILE = path.join(getWorkspacePath(), '.log');
+const readline = require('readline');
+const { getConfig, updateConfig, CONFIG_FILE } = require('./Utility/config');
+const { setupWorkspaceEnvironment, getWorkspacePath, getMyliaHome } = require('./Utility/workspaceSetup');
+const PID_FILE = path.join(getMyliaHome(), '.pid');
+const LOG_FILE = path.join(getMyliaHome(), '.log');
 const version = require('./package.json').version;
 
 const command = process.argv[2];
@@ -33,7 +34,27 @@ const getSavedPid = () => {
 
 
 
+// Fresh install only (no config yet): ask where the agent's workspace goes, then write config.
+// Without a terminal (e.g. started from crontab) the template's default is kept.
+const askWorkspaceOnFreshInstall = async () => {
+    if (fs.existsSync(CONFIG_FILE)) return;
+
+    const templateConfigFile = path.join(APP_DIR, 'WorkspaceTemplate', 'config.json');
+    const defaultWorkspace = JSON.parse(fs.readFileSync(templateConfigFile, 'utf8')).WORKSPACE;
+    let answer = '';
+    if (process.stdin.isTTY) {
+        const prompt = readline.createInterface({ input: process.stdin, output: process.stdout });
+        answer = await new Promise(resolve => prompt.question(`Where should the agent's workspace folder be? [${defaultWorkspace}] `, resolve));
+        prompt.close();
+    }
+
+    getMyliaHome();
+    fs.copyFileSync(templateConfigFile, CONFIG_FILE);
+    if (answer.trim()) updateConfig({ WORKSPACE: answer.trim() });
+};
+
 const ensureSetup = async () => {
+    await askWorkspaceOnFreshInstall();
     setupWorkspaceEnvironment();
 
     const config = getConfig();
@@ -74,7 +95,7 @@ const start = async () => {
     const isValid = await ensureSetup();
     if (!isValid) {
         console.log('✨ Fresh installation or missing configuration detected! Routing to setup guide...\n');
-        configure();
+        await configure();
         return;
     }
 
@@ -143,7 +164,8 @@ const logs = () => {
     process.on('SIGINT', () => { tail.kill(); process.exit(0); });
 };
 
-const configure = () => {
+const configure = async () => {
+    await askWorkspaceOnFreshInstall();
     setupWorkspaceEnvironment();
     const configPath = require('./Utility/config').CONFIG_FILE;
 
