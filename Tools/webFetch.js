@@ -2,7 +2,7 @@
 
 const { getConfig } = require('../Utility/config');
 
-const MAX_LENGTH = getConfig()?.agent?.webFetchMaxChars || 100000;
+const MAX_LENGTH = getConfig()?.agent?.webFetchMaxChars || 20000;
 
 // Lines whose text (link markdown stripped, trimmed) match any of these regexes are dropped.
 // Add new ones here as you find noisy patterns on specific sites.

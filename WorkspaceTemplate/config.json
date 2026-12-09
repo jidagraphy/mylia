@@ -11,7 +11,7 @@
     "historyCharBudget": 50000,
     "shellOutputMaxChars": 10000,
     "shellTimeoutSeconds": 30,
-    "webFetchMaxChars": 100000,
+    "webFetchMaxChars": 20000,
     "maxIterations": 10,
     "retry": {
       "enabled": true,
