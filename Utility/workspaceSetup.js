@@ -31,6 +31,54 @@ const getMyliaHome = () => ensureDirectory(MYLIA_HOME, 'mylia home');
 // ponytail: no WORKSPACE in config = the pre-2026.12 layout, where the workspace is mylia home itself.
 const getWorkspacePath = () => ensureDirectory(path.resolve(expandHome(getConfig()?.WORKSPACE || MYLIA_HOME)), 'workspace');
 
+// mylia's own entries in mylia home. Matters for the old layout, where the workspace IS mylia home.
+// Prefix match also covers backups like config.json.bak-20261112.
+const MYLIA_PRIVATE_ENTRIES = ['config.json', 'Sessions', 'crons.json', 'claude_sessions.json', '.pid', '.log', '.latest_context'];
+
+// Like realpath, but the file itself (or trailing folders) may not exist yet, e.g. a file edit_file will create.
+// A dangling symlink throws, so it can't be used to create a file outside the workspace.
+const realpathAllowingMissing = (target) => {
+    const missingParts = [];
+    let existing = target;
+    for (;;) {
+        try { fs.lstatSync(existing); break; }
+        catch { missingParts.unshift(path.basename(existing)); existing = path.dirname(existing); }
+    }
+    return path.join(fs.realpathSync(existing), ...missingParts);
+};
+
+const isInside = (base, target) => {
+    const relative = path.relative(base, target);
+    return relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+};
+
+// The one path check for mylia's file tools (read_file, edit_file, send_attachment, view_image).
+// Allows only paths inside the workspace, never mylia's own files. Symlinks are resolved first,
+// so a link inside the workspace can't reach outside it. Throws with a message meant for the model.
+const resolveWorkspaceFile = (filePath) => {
+    const workspacePath = fs.realpathSync(getWorkspacePath());
+    let resolved;
+    try {
+        resolved = realpathAllowingMissing(path.resolve(workspacePath, expandHome(filePath)));
+    } catch {
+        throw new Error(`"${filePath}" is a broken link.`);
+    }
+
+    if (!isInside(workspacePath, resolved)) {
+        throw new Error(`"${filePath}" is outside the workspace (${workspacePath}). File tools only work inside the workspace.`);
+    }
+
+    const myliaHome = realpathAllowingMissing(MYLIA_HOME);
+    if (isInside(myliaHome, resolved)) {
+        const firstPart = path.relative(myliaHome, resolved).split(path.sep)[0];
+        const isPrivate = workspacePath !== myliaHome
+            || MYLIA_PRIVATE_ENTRIES.some(entry => firstPart === entry || firstPart.startsWith(`${entry}.`));
+        if (isPrivate) throw new Error(`"${filePath}" is one of mylia's own files (config, chat logs, crons). File tools can't access it.`);
+    }
+
+    return resolved;
+};
+
 // default file buildup logic
 // when called, creates workspace directory, copies files from WorkspaceTemplate if not present.
 // called by app.js on startup.
@@ -87,4 +135,4 @@ function setupWorkspaceEnvironment() {
     }
 }
 
-module.exports = { getMyliaHome, getWorkspacePath, setupWorkspaceEnvironment };
+module.exports = { getMyliaHome, getWorkspacePath, resolveWorkspaceFile, setupWorkspaceEnvironment };

@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { getWorkspacePath } = require('../Utility/workspaceSetup');
+const { resolveWorkspaceFile } = require('../Utility/workspaceSetup');
 
 const EXT_TO_MIME = {
     '.png': 'image/png',
@@ -18,13 +18,8 @@ const handler = async ({ filePath }) => {
     if (typeof filePath !== 'string' || !filePath.trim()) {
         return 'Error: filePath is required and must be a string.';
     }
-    let resolved = filePath;
-    if (resolved.startsWith('~')) {
-        resolved = path.join(require('os').homedir(), resolved.slice(1));
-    }
-    if (!path.isAbsolute(resolved)) {
-        resolved = path.resolve(getWorkspacePath(), resolved);
-    }
+    let resolved;
+    try { resolved = resolveWorkspaceFile(filePath); } catch (error) { return `Error: ${error.message}`; }
 
     if (!fs.existsSync(resolved)) {
         return `Error: Image not found: ${filePath}`;
@@ -55,13 +50,13 @@ const declaration = {
     type: "function",
     function: {
         name: "view_image",
-        description: "Loads an image file from disk so you can visually inspect it on the next turn. Use this when the user references a local image file, or after capturing a screenshot (e.g. `screencapture ~/Desktop/shot.png` via execute_shell, if available) to see what's on screen. Supported formats: png, jpg, jpeg, gif, webp, bmp, heic. Relative paths resolve from the workspace root; ~ expands to home.",
+        description: "Loads an image file from disk so you can visually inspect it on the next turn. Use this when the user references an image in the workspace. Supported formats: png, jpg, jpeg, gif, webp, bmp, heic. Only images inside the workspace can be loaded; relative paths resolve from the workspace root.",
         parameters: {
             type: "object",
             properties: {
                 filePath: {
                     type: "string",
-                    description: "Path to the image file. Absolute, ~-prefixed, or relative to workspace root."
+                    description: "Path to the image file, inside the workspace (relative to the workspace root, or absolute)."
                 }
             },
             required: ["filePath"]

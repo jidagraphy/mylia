@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { getWorkspacePath } = require('../Utility/workspaceSetup');
+const { resolveWorkspaceFile } = require('../Utility/workspaceSetup');
 const { looseRegex } = require('../Utility/textMatch');
 
 // Surgical edits only: the model never retypes a whole file, so it can't silently drop content.
@@ -9,7 +9,8 @@ const handler = async ({ filePath, oldText, newText }) => {
     if (typeof newText !== 'string') {
         return 'Error: newText is required. To append, pass only newText. To change existing text, pass oldText and newText. (There is no "content" parameter.)';
     }
-    const resolved = path.isAbsolute(filePath) ? filePath : path.resolve(getWorkspacePath(), filePath);
+    let resolved;
+    try { resolved = resolveWorkspaceFile(filePath); } catch (error) { return `Error: ${error.message}`; }
 
     try {
         const previous = fs.existsSync(resolved) ? fs.readFileSync(resolved, 'utf8') : null;
@@ -71,7 +72,7 @@ const declaration = {
             properties: {
                 filePath: {
                     type: "string",
-                    description: "File path. Relative paths resolve from workspace root (e.g., 'memory.md'). Absolute paths are used as-is."
+                    description: "File path inside the workspace. Relative paths resolve from the workspace root (e.g., 'memory.md'). Paths outside the workspace are refused."
                 },
                 oldText: {
                     type: "string",

@@ -53,6 +53,6 @@ Your workspace root is `{{WORKSPACE}}`:
 └── Skills/         # Installed skills (kebab-case folders, each with SKILL.md)
 ```
 
-Relative paths in `read_file`, `edit_file`, and `view_image` resolve from this root. Absolute paths are used as-is.
+Relative paths in `read_file`, `edit_file`, `view_image` and `send_attachment` resolve from this root. These tools only work inside the workspace; paths outside it are refused.
 
 mylia keeps its own files in `~/.mylia/` (config and secrets, chat logs, crons). Never edit them; use the cron tools for crons.
