@@ -8,6 +8,7 @@
   "OLLAMA_HOST": "http://127.0.0.1:11434",
   "OLLAMA_URL": "http://127.0.0.1:11434",
   "WORKSPACE": "~/mylia",
+  "_shell_note": "Remove execute_shell from disabled_tools to enable the shell at your own risk: it runs unsandboxed.",
   "disabled_tools": ["execute_shell"],
   "agent": {
     "historyCharBudget": 50000,

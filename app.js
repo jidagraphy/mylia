@@ -45,6 +45,11 @@ const runSessionStartup = async ({ channel, actor } = {}) => {
 client.once(Events.ClientReady, async (readyClient) => {
     log('Bot', `Ready! Logged in as ${readyClient.user.tag}`);
     if (!getConfig()?.OWNER_IDS?.length) logError('Bot', 'OWNER_IDS not set in config.json — ignoring all users.');
+    // Claude Code mode doesn't use mylia's tools, so the shell warning only applies to the API providers.
+    const shellEnabled = toolDeclarations.some(tool => tool.function?.name === 'execute_shell');
+    if (shellEnabled && getConfig()?.AI_PROVIDER !== 'claudecode') {
+        logError('Bot', `⚠️  execute_shell is enabled: commands run unsandboxed as ${os.userInfo().username}.`);
+    }
     setClient(readyClient);
 
     await readyClient.application.commands.set([
