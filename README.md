@@ -6,156 +6,96 @@
 
 > *A lightweight AI agent harness for Discord.*
 
-**mylia** (pronounced 'maria' or '마리아') gives you a self-hosted AI agent that runs in Discord. It comes with persistent memory, shell access, file editing, scheduled tasks, and an extensible skill system — all in a minimal, low-dependency package.
+**mylia** (pronounced 'maria' or '마리아') gives you a self-hosted AI agent that runs in Discord. It comes with persistent memory, file editing, scheduled tasks, an extensible skill system and optional shell access — all in a minimal, low-dependency package.
 
 </div>
-
----
-## Announcements
-
-This is a work in progress project! Currently OpenRouter, Ollama, Gemini API and Claude Code (via your own `claude` login) are supported.
-I welcome any feedback and suggestions!
-
-> [!NOTE]
-> `execute_shell` is now **off by default**. It isn't sandboxed: it runs commands directly on your machine as the user running mylia. To turn it on, remove it from `disabled_tools` in `config.json`. In Claude Code mode, Claude Code's own tools are used instead.
 
 ---
 
 ## What's New
 
-**🧪 Claude Code as the AI engine (testing).** mylia can now use a locally installed, logged-in [Claude Code](https://code.claude.com/docs) as its AI engine (`"AI_PROVIDER": "claudecode"`). Claude Code brings its own tools (shell, files, web search) and keeps its own conversation history, so it behaves a little differently from the API providers. See [Claude Code provider](#claude-code-provider).
+This is a work in progress! Gemini, OpenRouter, Ollama and Claude Code are supported. Feedback and suggestions are welcome.
 
-This is still in a testing stage. It runs on your own Claude subscription, so use it in line with Anthropic's [terms](https://code.claude.com/docs/en/legal-and-compliance) and [usage policy](https://www.anthropic.com/legal/aup): a personal bot for yourself, not a service for other people.
+> [!IMPORTANT]
+> **Breaking: the agent no longer has full system access (Gemini, OpenRouter, Ollama).** `read_file`, `edit_file`, `view_image` and `send_attachment` now only work inside the workspace. To reach the rest of your machine, turn on `execute_shell` — it isn't sandboxed and runs commands as your user. It's off for new installs.
+>
+> **Claude Code mode keeps full disk access.** Claude Code's own tools can read, write and run anything your user account can. mylia's limits don't apply, so you're trusting Claude Code with your system.
 
----
-
-## Core Features
-
-The framework is built around efficiently achieving a few fundemental capabilities:
-
-1. **Messaging-to-LLM**
-2. **Agent Customisation**
-3. **Scheduled Tasks**
-4. **Persistent Memory**
-5. **Tools**
-6. **Skills**
+- **Separate workspace.** The agent's files now live in their own folder (default `~/mylia/`), apart from mylia's config and logs in `~/.mylia/`. See [Folders](#folders).
+- **Claude Code as the AI engine.** Run mylia on your own logged-in [Claude Code](https://code.claude.com/docs). See [Claude Code provider](#claude-code-provider).
 
 ---
-
 
 ## Getting Started
 
-### 1. Create a Discord Bot
+### 1. Create a Discord bot
 
 1. Go to the [Discord Developer Portal](https://discord.com/developers/applications) and create a new application.
-2. Go to **Bot** and click **Reset Token** to get your bot token. Save it for later.
-3. Under **Bot**, turn **off** "Public Bot" (so only you can add it to servers).
-4. Under **Bot > Privileged Gateway Intents**, turn **on** "Message Content Intent".
-5. Go to **OAuth2 > URL Generator**, select the `bot` scope, and invite the bot to your server.
+2. Under **Bot**, click **Reset Token** and save the token.
+3. Under **Bot**, turn **off** "Public Bot" and turn **on** "Message Content Intent".
+4. Under **OAuth2 > URL Generator**, select the `bot` scope and invite the bot to your server.
 
-### 2. Choose an AI Provider
+### 2. Choose an AI provider
 
-mylia supports four providers. Pick one and grab an API key:
+| `AI_PROVIDER` | Key | Example `AI_MODEL` |
+|---------------|-----|--------------------|
+| `gemini` | [aistudio.google.com](https://aistudio.google.com/app/apikey) — generous free tier | `gemma-4-31b-it` |
+| `openrouter` | [openrouter.ai/keys](https://openrouter.ai/keys) — some models free | `google/gemma-4-31b-it:free` |
+| `ollama` | None, runs locally ([ollama.com](https://ollama.com)) — needs a capable machine | `gemma4:31b` |
+| `claudecode` | None, uses your Claude plan — see [Claude Code provider](#claude-code-provider) | `sonnet` |
 
-| Provider | Where to get a key | Notes |
-|----------|-------------------|-------|
-| **Gemini** | [aistudio.google.com](https://aistudio.google.com/app/apikey) | Google's native API. Generous free tier, including free access to Gemma models. |
-| **OpenRouter** | [openrouter.ai/keys](https://openrouter.ai/keys) | Unified gateway to many models. Some are free, others paid. |
-| **Ollama** | Run locally — [ollama.com](https://ollama.com) | No API key, no cost. Needs a capable machine. |
-| **Claude Code** | No key — [install Claude Code](https://code.claude.com/docs) and log in with `claude` | Uses your Claude plan. Works differently from the others; see [Claude Code provider](#claude-code-provider). |
+**Recommended: Gemma 4 31B.** It's basically free and handles chat, lookups and light coding well. Any other model the provider supports works too.
 
-**Recommended model: Gemma 4 31B (instruction-tuned).** It's basically free and handles general chat, fact lookup, and light coding well. Example model strings per provider:
-
-| `AI_PROVIDER` | `AI_MODEL` |
-|---------------|------------|
-| `gemini` | `gemma-4-31b-it` |
-| `openrouter` | `google/gemma-4-31b-it:free` |
-| `ollama` | `gemma4:31b` |
-| `claudecode` | `sonnet` (or `opus`, `haiku`, or a full model id) |
-
-Of course you can use any other model the provider supports — set it in `config.json` after install.
-
-### 3. Install mylia
+### 3. Install and configure
 
 ```bash
 npm install -g @jidagraphy/mylia
-```
-
-On first run it asks where to put the agent's workspace (default `~/mylia/`), then creates it with default templates. Config and mylia's own files go in `~/.mylia/`. See [Folders](#folders).
-
-### 4. Configure
-
-```bash
 mylia config
 ```
 
-Set your `DISCORD_BOT_TOKEN` (from step 1) and your AI provider's API key. You can also edit `~/.mylia/config.json` directly.
+On first run mylia asks where to put the workspace, then opens `~/.mylia/config.json`. Set:
 
-Add your Discord user ID to `OWNER_IDS` — mylia ignores everyone else, and ignores everyone if the list is empty. To get your ID: Discord **Settings > Advanced > Developer Mode**, then right-click your name > **Copy User ID**. IDs must be strings: `"OWNER_IDS": ["123456789012345678"]`.
+- `DISCORD_BOT_TOKEN` and your provider's API key.
+- `OWNER_IDS`: your Discord user ID, as a string (`["123456789012345678"]`). mylia ignores everyone else, and everyone if the list is empty. To get it: **Settings > Advanced > Developer Mode**, then right-click your name > **Copy User ID**.
 
-### 5. Run
+### 4. Run
 
 ```bash
-mylia start               # Start as background daemon
-mylia stop                # Stop the daemon
-mylia restart              # Restart
-mylia status              # Show status, provider, and model
-mylia logs                # Tail live output
-mylia config              # Edit settings
+mylia start                # Start as background daemon
+mylia stop | restart       # Stop or restart
+mylia status               # Status, provider and model
+mylia logs                 # Tail live output
+mylia config               # Edit settings
 mylia install-skill <url>  # Install a skill from GitHub
 ```
 
-Once running, mention the bot in Discord to chat. Use `/new` to start a fresh session.
+Mention the bot in Discord to chat. `/new` starts a fresh session.
 
 ---
 
 ## Folders
 
-mylia uses two folders: the **workspace**, which belongs to the agent, and **`~/.mylia/`**, which belongs to mylia itself.
+**Workspace** (default `~/mylia/`, set by `WORKSPACE` in config) — the agent's files. You and the agent both edit them. It's also the working directory for `execute_shell` and Claude Code.
 
-### Workspace (default `~/mylia/`)
-
-The agent's files. You and the agent both edit these. Its location is `WORKSPACE` in `config.json`.
-
-| File / Folder | Purpose |
-|---------------|---------|
-| `agent.md` | System prompt — the AI's boundaries and instructions. `{{WORKSPACE}}` in it is replaced with the workspace path |
-| `agent-claudecode.md` | Used instead of `agent.md` with the Claude Code provider |
+| | |
+|---|---|
+| `agent.md` | System prompt: the agent's rules (`agent-claudecode.md` in Claude Code mode) |
 | `soul.md` | Personality and tone |
-| `user.md` | Info about the primary user |
-| `memory.md` | Persistent long-term memory |
-| `Memory/` | Auto-generated session diaries |
-| `Skills/` | Installed skill packages |
+| `user.md` | About you |
+| `memory.md` | Long-term memory |
+| `Memory/` | Session diaries, written automatically |
+| `Skills/` | Installed skills |
 
-The workspace is also the working directory for `execute_shell` and Claude Code.
+**`~/.mylia/`** — mylia's own files. The agent's file tools can't touch them.
 
-### mylia's own files (`~/.mylia/`)
-
-Config, secrets and runtime state. The agent shouldn't touch these.
-
-| File / Folder | Purpose |
-|---------------|---------|
-| `config.json` | API keys, provider, model, workspace location, and settings |
-| `Sessions/` | Chat logs (`.jsonl`) |
+| | |
+|---|---|
+| `config.json` | API keys, provider, model, workspace location, settings |
+| `Sessions/` | Chat logs |
 | `crons.json` | Scheduled tasks |
-| `claude_sessions.json` | Claude Code provider only: which Claude session belongs to which mylia session |
-| `.log` / `.pid` | Daemon output (`mylia logs`) and process ID |
+| `.log` | Daemon output (`mylia logs`) |
 
-**Upgrading from an older version:** if `config.json` has no `WORKSPACE`, everything stays in `~/.mylia/` as before. To split them, stop mylia, move `agent.md`, `agent-claudecode.md`, `soul.md`, `user.md`, `memory.md`, `Memory/` and `Skills/` into a new folder, and set `"WORKSPACE"` to it.
-
----
-
-## Skills
-
-Skills are instruction packages that extend what mylia can do. Each skill is a folder in `Skills/` with a `SKILL.md` containing YAML frontmatter and markdown instructions. They're auto-discovered and listed in the agent's system prompt.
-
-You can ask mylia to create a skill for you (it ships with `skill-creator`), or install one from GitHub:
-
-```bash
-mylia install-skill <github-repo-url>
-```
-
-> **Warning:** Skills can instruct the agent to run shell commands and modify files. Review any skill before installing.
+**Upgrading from before 2026.12.10:** with no `WORKSPACE` in config, everything stays in `~/.mylia/` as before. To split, stop mylia, move the workspace files above into a new folder, and set `"WORKSPACE"` to it. `agent.md`, `agent-claudecode.md` and `Skills/skill-creator/SKILL.md` are only copied when missing: delete them (if you haven't edited them) to get the latest versions.
 
 ---
 
@@ -163,26 +103,35 @@ mylia install-skill <github-repo-url>
 
 | Tool | Description |
 |------|-------------|
-| `execute_shell` | Run shell commands on the host, unsandboxed (configurable timeout). **Off by default** |
-| `web_fetch` | Fetch a web page as clean text |
-| `read_file` | Read any file |
-| `edit_file` | Append to a file, or replace an exact text match (auto-backs up to `.bak`) |
+| `read_file` / `edit_file` | Read a file, or append / replace exact text (backs up to `.bak`) |
 | `view_image` | Load an image for vision-capable models |
 | `send_attachment` | Attach a file to the next Discord reply |
+| `web_fetch` | Fetch a web page as clean text |
+| `search_memory` | Search past diaries and chat logs in the current channel |
+| `compact_history` | Summarize the session into a diary |
 | `view_skill` | Read a skill's instructions |
-| `compact_history` | Summarize the current session into a diary |
-| `search_memory` | Keyword search over past diaries and chat logs in the current channel/DM |
-| `create_cron` | Schedule a prompt on a cron or one-shot schedule |
-| `list_crons` | List all scheduled entries |
-| `delete_cron` | Delete a scheduled entry |
+| `create_cron` / `list_crons` / `delete_cron` | Manage scheduled tasks |
+| `execute_shell` | Run shell commands, unsandboxed. **Off by default** |
 
-Tools can be disabled individually via `disabled_tools` in `config.json`. `execute_shell` starts out in that list; remove it to turn the shell on.
+The file tools only work inside the workspace: paths outside it, symlinks out of it, and mylia's own files are refused. Disable any tool with `disabled_tools` in config; `execute_shell` starts out there, remove it to turn the shell on. Once on, the shell can reach anything your user can.
+
+---
+
+## Skills
+
+A skill is a folder in `Skills/` with a `SKILL.md` (YAML frontmatter + instructions). Skills are found automatically and listed in the agent's prompt. Ask the agent to write one (it ships with `skill-creator`), or install one:
+
+```bash
+mylia install-skill <github-repo-url>
+```
+
+> **Warning:** skills can tell the agent to run commands and change files. Review a skill before installing it.
 
 ---
 
 ## Scheduled Tasks
 
-Crons live in `~/.mylia/crons.json` and are created with the `create_cron` tool (or by editing the file — it is re-read on every tick, so no restart is needed).
+Crons live in `~/.mylia/crons.json`. Create them with `create_cron` or edit the file; it's re-read every minute, so no restart is needed.
 
 ```json
 {
@@ -201,30 +150,28 @@ Crons live in `~/.mylia/crons.json` and are created with the `create_cron` tool 
 | Field | Description |
 |-------|-------------|
 | `schedule` | Cron expression, or an ISO timestamp for a one-shot (`type: "at"`) |
-| `timezone` | IANA timezone for cron expressions; defaults to the system timezone |
+| `timezone` | IANA timezone; defaults to the system's |
 | `channelId` | Discord channel the result is posted to |
 | `prompt` | What the agent receives when the cron fires |
-| `includeHistory` | `false` (default): run with no chat history. `true`: include the channel's session history |
-| `model` | Optional. Model for this cron only, overriding `AI_MODEL` (same provider) |
-| `historyCharBudget` | Optional, only with `includeHistory: true`. Characters of history for this cron, overriding `agent.historyCharBudget` in `config.json` (the window used for normal chat). Use a small value when a job only needs its own recent reports |
+| `includeHistory` | `false` (default): no chat history. `true`: include the channel's session |
+| `model` | Optional. Model for this cron only (same provider) — use a cheaper one to save usage |
+| `historyCharBudget` | Optional, with `includeHistory: true`. History size for this cron, overriding `agent.historyCharBudget` |
 
 ---
 
 ## Claude Code provider
 
-With `"AI_PROVIDER": "claudecode"`, mylia runs each message through the official `claude` CLI in headless mode (`claude -p`), signed in with your own Claude account. mylia still handles Discord, crons, sessions, diaries and your persona files; Claude Code does the thinking **and runs its own tools**.
+With `"AI_PROVIDER": "claudecode"`, mylia sends each message through the `claude` CLI in headless mode (`claude -p`), signed in with your own Claude account. mylia still handles Discord, crons, sessions, diaries and persona files; Claude Code does the thinking **and runs its own tools**.
 
-> **Testing stage.** Expect rough edges. Use it as a personal bot on your own account, in line with Anthropic's [terms for Claude Code](https://code.claude.com/docs/en/legal-and-compliance).
+It's meant for one person on their own subscription, in line with Anthropic's [terms](https://code.claude.com/docs/en/legal-and-compliance) and [usage policy](https://www.anthropic.com/legal/aup). Don't let other people use a bot that runs on your Claude login.
 
-### Requirements
+**Requirements**
 
-- **A paid Claude plan** (Pro, Max, …). Setting `ANTHROPIC_API_KEY` in mylia's environment should switch to pay-as-you-go API billing instead (untested).
-- **Claude Code installed and logged in** on the same machine and user account that runs mylia. Run `claude` once and log in.
-- **A recent Claude Code version.** mylia relies on `--system-prompt-snapshot`, `--setting-sources` and `--output-format stream-json`. Tested with Claude Code **2.1.283** on macOS; the headless flags were also checked on **2.1.322** on a Raspberry Pi. Older versions may lack these flags.
-- **Logins expire.** The Claude login is refreshed automatically, but it can still expire, e.g. after a long time offline. mylia then replies with a Claude Code login error. Run `claude` on that machine, log in again, and restart mylia. `claude auth status` shows the current state.
-- **Shared usage limits.** mylia's messages and crons count against the same plan limits as your own Claude and Claude Code use. Crons on a smaller model (`"model": "haiku"` or `"sonnet"`) save usage.
+- A paid Claude plan. mylia's usage counts against the same limits as your own Claude use.
+- Claude Code installed and logged in (`claude`) on the same machine and user that runs mylia. `mylia start` checks this; `claude auth status` shows the login state. If the login expires, log in again and restart mylia.
+- A recent Claude Code version (tested on 2.1.283 macOS and 2.1.322 Raspberry Pi).
 
-### Configuration
+**Configuration**
 
 ```json
 "AI_PROVIDER": "claudecode",
@@ -233,24 +180,22 @@ With `"AI_PROVIDER": "claudecode"`, mylia runs each message through the official
 "CLAUDE_CODE_TIMEOUT_SECONDS": 600
 ```
 
-`CLAUDE_CODE_BIN` and `CLAUDE_CODE_TIMEOUT_SECONDS` are optional. Set `CLAUDE_CODE_BIN` to a full path (e.g. `/home/you/.local/bin/claude`) if mylia starts somewhere `claude` isn't on `PATH`, such as an `@reboot` crontab line. `mylia start` checks that `claude` is installed and logged in.
+The last two are optional. Set `CLAUDE_CODE_BIN` to a full path if `claude` isn't on `PATH` where mylia starts (e.g. an `@reboot` crontab line).
 
-### How it differs from the API providers
+**How it differs from the API providers**
 
 | | Gemini / OpenRouter / Ollama | Claude Code |
 |---|---|---|
-| Tools | mylia's tools ([Tools](#tools)), run by mylia | Claude Code's own (Bash, Read, Edit, Grep, WebFetch, WebSearch…); mylia's tool list isn't sent |
-| Conversation history | mylia replays the session log each message | Claude Code keeps the conversation (`--resume`); mylia sends only the new message |
-| Instructions | `agent.md` | `agent-claudecode.md` (crons, memory and skills are edited as plain files) |
-| Live tool lines in Discord | Yes | Yes |
-| Billing | API key / free tier | Your Claude plan's usage limits |
+| Tools | mylia's [tools](#tools) | Claude Code's own (Bash, Read, Edit, WebFetch…) |
+| What it can reach | The workspace (the whole machine only with `execute_shell` on) | **The whole machine, as your user** |
+| History | mylia replays the session log | Claude Code keeps the conversation (`--resume`) |
+| Instructions | `agent.md` | `agent-claudecode.md` |
 | Sending files to Discord | `send_attachment` | Not supported |
 
-- **Sessions:** each mylia session maps to one Claude Code session. `/new` (or the idle timeout) starts a fresh one; diaries are still written from mylia's own log.
-- **Crons:** `includeHistory: false` runs fresh; `true` continues that channel's Claude session. Set `"model"` on a cron to run it on a cheaper model.
-- **Isolation:** runs ignore your own Claude Code settings (global `CLAUDE.md`, hooks, plugins), so your personal setup doesn't leak into the persona. Claude Code's own auto-memory is off; `memory.md` stays the only memory. The working directory is the workspace.
-- **Permissions:** runs use Claude Code's `auto` permission mode, where a classifier blocks risky actions. Failed runs are never retried automatically, since they may already have run commands.
-- **Terms:** this is meant for one person using their own subscription. Don't let other people use a bot that runs on your Claude login.
+- **Full disk access:** Claude Code can read, write and run anything your user can, including `~/.mylia/config.json` and anything `sudo` allows without a password. Runs use Claude Code's `auto` permission mode, where a classifier blocks risky actions; beyond that, you're trusting Claude with your system. If that's too much, run mylia as a user with less access.
+- **Sessions:** each mylia session is one Claude Code session; `/new` or the idle timeout starts a fresh one. A cron with `includeHistory: true` continues its channel's session.
+- **Isolation:** your own Claude Code settings (global `CLAUDE.md`, hooks, plugins) and Claude's auto-memory are off for these runs; `memory.md` stays the only memory.
+- **Failed runs** are never retried, since they may already have run commands.
 
 ---
 
