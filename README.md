@@ -16,6 +16,9 @@
 This is a work in progress project! Currently OpenRouter, Ollama, Gemini API and Claude Code (via your own `claude` login) are supported.
 I welcome any feedback and suggestions!
 
+> [!NOTE]
+> `execute_shell` isn't sandboxed. It runs commands directly on your machine as the user running mylia, so give that user only the access you're comfortable with. In Claude Code mode, Claude Code's own tools are used instead.
+
 ---
 
 ## What's New
