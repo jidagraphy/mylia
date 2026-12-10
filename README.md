@@ -195,6 +195,12 @@ The last two are optional. Set `CLAUDE_CODE_BIN` to a full path if `claude` isn'
 - **Full disk access:** Claude Code can read, write and run anything your user can, including `~/.mylia/config.json` and anything `sudo` allows without a password. Runs use Claude Code's `auto` permission mode, where a classifier blocks risky actions; beyond that, you're trusting Claude with your system. If that's too much, run mylia as a user with less access.
 - **Sessions:** each mylia session is one Claude Code session; `/new` or the idle timeout starts a fresh one. A cron with `includeHistory: true` continues its channel's session.
 - **Isolation:** your own Claude Code settings (global `CLAUDE.md`, hooks, plugins) and Claude's auto-memory are off for these runs; `memory.md` stays the only memory.
+- **MCP servers:** servers added with `claude mcp add` aren't loaded either. To give the agent MCP servers (e.g. a browser via [Playwright MCP](https://github.com/microsoft/playwright-mcp)), add them under `CLAUDE_CODE_MCP_SERVERS` in config, in the same shape as the `mcpServers` object in MCP setup instructions:
+  ```json
+  "CLAUDE_CODE_MCP_SERVERS": {
+    "playwright": { "command": "npx", "args": ["@playwright/mcp@latest", "--headless", "--isolated"] }
+  }
+  ```
 - **Failed runs** are never retried, since they may already have run commands.
 
 ---

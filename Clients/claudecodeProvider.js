@@ -66,6 +66,8 @@ const runClaudeCode = ({ args, promptText, onToolCalls }) => new Promise((resolv
         '-p', '--output-format', 'stream-json', '--verbose',
         '--setting-sources', '',
         '--settings', JSON.stringify({ autoMemoryEnabled: false }),
+        // --setting-sources '' also hides servers added with `claude mcp add`, so the agent's own come from config.
+        ...(config.CLAUDE_CODE_MCP_SERVERS ? ['--mcp-config', JSON.stringify({ mcpServers: config.CLAUDE_CODE_MCP_SERVERS })] : []),
         ...args,
     ], {
         cwd: getWorkspacePath(),
