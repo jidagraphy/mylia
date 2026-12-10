@@ -172,15 +172,15 @@ const extractMainContent = (html) => {
     const articleMatches = [...html.matchAll(/<article\b[^>]*>([\s\S]*?)<\/article>/gi)];
     if (articleMatches.length > 0) return articleMatches.map((m) => m[1]).join('\n\n');
 
+    // Without <main>/<article>, a <header> is usually the site header. Inside them it's the article's title and byline, so keep it.
     const bodyMatch = html.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i);
-    if (bodyMatch) return bodyMatch[1];
-
-    return html;
+    const wholePage = bodyMatch ? bodyMatch[1] : html;
+    return wholePage.replace(/<header\b[^>]*>[\s\S]*?<\/header>/gi, '');
 };
 
 const removeNoiseBlocks = (s) =>
     s
-        .replace(/<(nav|header|footer|aside|menu)[^>]*>[\s\S]*?<\/\1>/gi, '')
+        .replace(/<(nav|footer|aside|menu)\b[^>]*>[\s\S]*?<\/\1>/gi, '')
         .replace(/<script[\s\S]*?<\/script>/gi, '')
         .replace(/<style[\s\S]*?<\/style>/gi, '')
         .replace(/<noscript[\s\S]*?<\/noscript>/gi, '')
@@ -188,6 +188,8 @@ const removeNoiseBlocks = (s) =>
 
 const tagsToText = (s) =>
     s
+        .replace(/<h([1-6])\b[^>]*>/gi, (_, level) => `\n${'#'.repeat(Number(level))} `)
+        .replace(/<li\b[^>]*>\s*/gi, '\n- ')
         .replace(/<\/(p|div|h[1-6]|li|tr)[^>]*>/gi, '\n')
         .replace(/<(br|hr)\s*\/?>/gi, '\n')
         .replace(/<[^>]+>/g, '');
@@ -226,19 +228,74 @@ const decodeEntities = (s) =>
 const normalizeWhitespace = (s) =>
     s
         .replace(/[ \t]+/g, ' ')
-        .replace(/\n\s*\n/g, '\n\n')
+        .replace(/ ?\n ?/g, '\n')
+        .replace(/^[-|]$/gm, '') // empty list items and lone separators
+        .replace(/\n{3,}/g, '\n\n')
         .trim();
+
+// <pre> blocks are swapped for placeholders so whitespace squashing and noise filtering leave code indentation alone.
+const CODE_BLOCK_PLACEHOLDER = (index) => `\u0000CODE${index}\u0000`;
+
+const extractCodeBlocks = (html) => {
+    const codeBlocks = [];
+    const htmlWithPlaceholders = html.replace(/<pre\b[^>]*>([\s\S]*?)<\/pre>/gi, (_, inner) => {
+        const codeText = decodeEntities(inner.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '')).replace(/^\n+|\s+$/g, '');
+        codeBlocks.push(codeText);
+        return `\n${CODE_BLOCK_PLACEHOLDER(codeBlocks.length - 1)}\n`;
+    });
+    return { htmlWithPlaceholders, codeBlocks };
+};
+
+const restoreCodeBlocks = (text, codeBlocks) =>
+    codeBlocks.reduce((result, codeText, index) => result.replace(CODE_BLOCK_PLACEHOLDER(index), () => `\`\`\`\n${codeText}\n\`\`\``), text);
 
 const stripHtml = (html, baseUrl) => {
     let content = extractMainContent(html);
     content = removeNoiseBlocks(content);
-    content = convertLinks(content, baseUrl);
+    const { htmlWithPlaceholders, codeBlocks } = extractCodeBlocks(content);
+    content = convertLinks(htmlWithPlaceholders, baseUrl);
     content = tagsToText(content);
     content = decodeEntities(content);
-    return normalizeWhitespace(content);
+    content = dropNoise(normalizeWhitespace(content));
+    return restoreCodeBlocks(content, codeBlocks);
 };
 
-const handler = async ({ url }) => {
+const MAX_RESPONSE_BYTES = 5_000_000;
+
+// Content-Length is often missing (chunked responses), so the cap is enforced while streaming.
+const readBodyWithLimit = async (response) => {
+    const chunks = [];
+    let totalBytes = 0;
+    for await (const chunk of response.body) {
+        totalBytes += chunk.length;
+        if (totalBytes > MAX_RESPONSE_BYTES) throw new Error(`page too large (over ${MAX_RESPONSE_BYTES} bytes)`);
+        chunks.push(chunk);
+    }
+    return Buffer.concat(chunks);
+};
+
+// fetch's .text() always assumes UTF-8; older Korean sites still serve EUC-KR.
+const decodeBody = (bodyBytes, contentType) => {
+    const headerCharset = contentType.match(/charset=["']?([\w-]+)/i);
+    const metaCharset = bodyBytes.subarray(0, 4096).toString('latin1').match(/<meta[^>]+charset=["']?([\w-]+)/i);
+    const charset = headerCharset?.[1] || metaCharset?.[1] || 'utf-8';
+    try {
+        return new TextDecoder(charset).decode(bodyBytes);
+    } catch {
+        return new TextDecoder('utf-8').decode(bodyBytes);
+    }
+};
+
+const sliceFromOffset = (text, offset) => {
+    if (offset >= text.length) return `Error: offset ${offset} is past the end of the page (${text.length} characters).`;
+    const end = Math.min(offset + MAX_LENGTH, text.length);
+    const slice = text.substring(offset, end);
+    if (offset === 0 && end === text.length) return slice;
+    const moreHint = end < text.length ? ` To read more, call web_fetch again with offset=${end}.` : ' End of page.';
+    return `${slice}\n\n[Showing characters ${offset}–${end} of ${text.length}.${moreHint}]`;
+};
+
+const handler = async ({ url, offset = 0 }) => {
     if (!url) return 'Error: No URL provided.';
 
     try {
@@ -256,26 +313,19 @@ const handler = async ({ url }) => {
         }
 
         const contentType = response.headers.get('content-type') || '';
-        if (!/text\/html|application\/xhtml|text\/plain/i.test(contentType)) {
-            return `Error: content-type is ${contentType || 'unknown'}, not HTML.`;
+        const isHtml = /text\/html|application\/xhtml/i.test(contentType);
+        // Plain text, JSON, XML (RSS feeds) are returned as-is.
+        if (!isHtml && !/^text\/|json|xml/i.test(contentType)) {
+            return `Error: content-type is ${contentType || 'unknown'}, not a text format.`;
         }
 
-        const contentLength = Number(response.headers.get('content-length') || 0);
-        if (contentLength > 5_000_000) {
-            return `Error: page too large (${contentLength} bytes).`;
-        }
-
-        const html = await response.text();
-        const title = extractTitle(html);
-        let text = dropNoise(stripHtml(html, response.url || url));
-
-        if (text.length > MAX_LENGTH) {
-            const remaining = text.length - MAX_LENGTH;
-            text = text.substring(0, MAX_LENGTH) + `\n\n[...truncated, ${remaining} more characters]`;
-        }
-
+        const body = decodeBody(await readBodyWithLimit(response), contentType);
+        const text = isHtml ? stripHtml(body, response.url || url) : body.trim();
         if (!text) return 'Page returned no readable text content.';
-        return title ? `# ${title}\n\n${text}` : text;
+
+        const title = isHtml ? extractTitle(body) : '';
+        const page = sliceFromOffset(text, Math.max(0, Number(offset) || 0));
+        return title && !page.startsWith('Error:') ? `# ${title}\n\n${page}` : page;
     } catch (error) {
         return `Error fetching URL: ${error.message}`;
     }
@@ -294,13 +344,17 @@ This is a raw HTTP fetcher — it does NOT execute JavaScript. Pages that render
 - Twitter/X → usually unfetchable without JS; skip or try an alternative source
 - For documentation, Wikipedia, GitHub repos, blogs, news articles: use the normal URL, they render server-side.
 
-Use this to read articles, documentation, search results, or any web page content.`,
+Use this to read articles, documentation, search results, JSON APIs, RSS feeds, or any web page content. Long pages come back in parts: the footer tells you the offset to pass to read the next part. Only fetch more if you need it.`,
         parameters: {
             type: "object",
             properties: {
                 url: {
                     type: "string",
                     description: "The full URL to fetch (must include http:// or https://)"
+                },
+                offset: {
+                    type: "integer",
+                    description: "Character offset to start reading from, for continuing a long page. Default 0."
                 }
             },
             required: ["url"]
