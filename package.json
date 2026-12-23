@@ -1,6 +1,6 @@
 {
   "name": "@jidagraphy/mylia",
-  "version": "2026.12.11",
+  "version": "2026.12.23",
   "description": "My Little AI - a personal AI agent that's actually yours",
   "url": "https://github.com/jidagraphy/mylia.git",
   "main": "app.js",
