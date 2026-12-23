@@ -66,6 +66,8 @@ const runClaudeCode = ({ args, promptText, onToolCalls }) => new Promise((resolv
         '-p', '--output-format', 'stream-json', '--verbose',
         '--setting-sources', '',
         '--settings', JSON.stringify({ autoMemoryEnabled: false }),
+        // Only MCP servers from mylia's config: the Claude login otherwise brings along claude.ai's own (e.g. Claude Docs).
+        '--strict-mcp-config',
         ...args,
     ], {
         cwd: getWorkspacePath(),
