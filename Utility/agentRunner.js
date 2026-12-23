@@ -1,8 +1,8 @@
 const { chat } = require('../Clients/provider');
 const { appendToHistory, getSessionHistoryByChars, HISTORY_CHAR_BUDGET } = require('./historyStore');
 const { buildSystemInstruction, buildTurnContextNote } = require('./contextBuilder');
-const { generateSessionDiary } = require('../Tools/compactHistory');
-const { checkAndRenewSession, getContextKey, getSessionId } = require('./sessionManager');
+const { sleep } = require('./sleep');
+const { checkAndRenewSession, getContextKey, getSessionId, getIdleContextKeys, isInactive, startSession } = require('./sessionManager');
 const { availableTools, toolDeclarations } = require('../Tools');
 const { getConfig } = require('./config');
 const { formatProviderError, CATEGORIES } = require('./errorMessages');
@@ -107,7 +107,7 @@ const runTurnNow = async ({
         }
 
         const contextKey = getContextKey(channel, actor);
-        const { renewed } = await checkAndRenewSession(contextKey, generateSessionDiary);
+        const { renewed } = await checkAndRenewSession(contextKey, sleep);
         if (renewed) {
             log('Session', `Implicitly renewed session for ${contextKey} due to inactivity.`);
         }
@@ -147,7 +147,8 @@ const runTurnNow = async ({
         };
         let response = await chatWithRetry(systemInstruction, toolDeclarations, context, turnOptions);
         applyProviderError(response);
-        appendToHistory({ role: 'user', content: prompt }, contextKey);
+        // trigger tells sleep apart who was talking: a person or a cron.
+        appendToHistory({ role: 'user', content: prompt, trigger }, contextKey);
 
         const pendingAttachments = [];
         let iterations = 0;
@@ -261,13 +262,37 @@ const runTurnNow = async ({
 // ponytail: a hung turn blocks its session until provider fetch times out (undici ~300s); add an explicit per-turn timeout if that bites.
 const sessionQueues = new Map();
 
-const runAgentTurn = (opts) => {
-    const key = getContextKey(opts.channel, opts.actor ?? null);
-    const run = (sessionQueues.get(key) || Promise.resolve()).then(() => runTurnNow(opts));
+const enqueue = (key, job) => {
+    const run = (sessionQueues.get(key) || Promise.resolve()).then(job);
     const settled = run.catch(() => { });
     sessionQueues.set(key, settled);
     settled.then(() => { if (sessionQueues.get(key) === settled) sessionQueues.delete(key); });
     return run;
 };
 
-module.exports = { runAgentTurn };
+const runAgentTurn = (opts) => enqueue(getContextKey(opts.channel, opts.actor ?? null), () => runTurnNow(opts));
+
+// Sleep on a timer instead of on the next message, so the user's "hi" doesn't wait for it.
+// Queued like a turn: a message that arrives mid-sleep is answered right after.
+const SLEEP_CHECK_MS = 5 * 60 * 1000;
+const SLEEP_RETRY_MS = 60 * 60 * 1000; // e.g. usage limit or expired login: keep the session and try again
+const sleepRetryAt = new Map();
+
+const sleepIdleSessions = () => Promise.all(getIdleContextKeys().map((key) => {
+    if ((sleepRetryAt.get(key) || 0) > Date.now()) return null;
+    sleepRetryAt.set(key, Date.now() + SLEEP_RETRY_MS);
+    return enqueue(key, async () => {
+        if (!isInactive(key)) return; // a message got in first
+        if (await sleep(getSessionId(key)) === 'failed') return;
+        sleepRetryAt.delete(key);
+        startSession(key);
+    });
+}));
+
+const startSleepTimer = () => {
+    const check = () => sleepIdleSessions().catch(e => logError('Sleep', `Check failed: ${e.message}`));
+    check();
+    setInterval(check, SLEEP_CHECK_MS);
+};
+
+module.exports = { runAgentTurn, sleepIdleSessions, startSleepTimer };

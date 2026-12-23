@@ -6,7 +6,8 @@ const { getConfig } = require('./config');
 const { log } = require('./logger');
 
 const chatHistoryDir = path.join(getMyliaHome(), 'Sessions');
-const INACTIVE_TIMEOUT = (getConfig()?.agent?.inactiveTimeoutHours || 24) * 60 * 60 * 1000; // safety fallback; primary compaction is agent-driven via compact_history
+const INACTIVE_TIMEOUT = (getConfig()?.agent?.inactiveTimeoutHours || 8) * 60 * 60 * 1000; // after this much quiet the agent sleeps (Utility/sleep.js)
+const FORGOTTEN_AFTER = 7 * 24 * 60 * 60 * 1000; // don't wake old, abandoned channels just to sleep on them
 
 // Map<contextKey, { sessionId, lastActivityTime }>
 const sessions = new Map();
@@ -101,21 +102,31 @@ const isInactive = (contextKey) => {
     return (Date.now() - entry.lastActivityTime) > INACTIVE_TIMEOUT;
 };
 
+// Channels whose session has gone quiet and still has an unsaved log. Read from disk, so a restart doesn't miss any.
+const getIdleContextKeys = () => {
+    ensureDir();
+    const contextKeys = new Set(fs.readdirSync(chatHistoryDir)
+        .map(f => f.match(/^\d{4}-\d{2}-\d{2}_\d{3}_(.+)\.jsonl$/)?.[1])
+        .filter(Boolean));
+    return [...contextKeys].filter((contextKey) => {
+        ensureSession(contextKey);
+        const entry = sessions.get(contextKey);
+        return entry
+            && isInactive(contextKey)
+            && Date.now() - entry.lastActivityTime < FORGOTTEN_AFTER
+            && fs.existsSync(path.join(chatHistoryDir, `${entry.sessionId}.jsonl`))
+            && !fs.existsSync(path.join(getWorkspacePath(), 'Memory', `${entry.sessionId}.md`));
+    });
+};
+
 const checkAndRenewSession = async (contextKey, onEndSession, { force = false } = {}) => {
     ensureSession(contextKey);
     const currentId = sessions.get(contextKey)?.sessionId || null;
 
     if (!currentId || isInactive(contextKey) || force) {
-        const previousSessionId = currentId;
-        if (previousSessionId && onEndSession) {
-            const memoryDir = path.join(getWorkspacePath(), 'Memory');
-            const diaryPath = path.join(memoryDir, `${previousSessionId}.md`);
-            if (!fs.existsSync(diaryPath)) {
-                await onEndSession(previousSessionId);
-            }
-        }
+        const sleepResult = currentId && onEndSession ? await onEndSession(currentId) : 'skipped';
         startSession(contextKey);
-        return { renewed: true, previousSessionId };
+        return { renewed: true, previousSessionId: currentId, sleepResult };
     }
     touch(contextKey);
     return { renewed: false, previousSessionId: null };
@@ -125,6 +136,8 @@ module.exports = {
     getContextKey,
     startSession,
     checkAndRenewSession,
+    getIdleContextKeys,
+    isInactive,
     getSessionId,
     getSessionFilename,
     touch,

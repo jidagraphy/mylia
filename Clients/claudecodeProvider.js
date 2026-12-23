@@ -66,8 +66,6 @@ const runClaudeCode = ({ args, promptText, onToolCalls }) => new Promise((resolv
         '-p', '--output-format', 'stream-json', '--verbose',
         '--setting-sources', '',
         '--settings', JSON.stringify({ autoMemoryEnabled: false }),
-        // --setting-sources '' also hides servers added with `claude mcp add`, so the agent's own come from config.
-        ...(config.CLAUDE_CODE_MCP_SERVERS ? ['--mcp-config', JSON.stringify({ mcpServers: config.CLAUDE_CODE_MCP_SERVERS })] : []),
         ...args,
     ], {
         cwd: getWorkspacePath(),
@@ -143,9 +141,14 @@ const chat = async (model, systemInstruction, _tools, messages, turnOptions = {}
         ...imagePaths.map(imagePath => `[Attached image: ${imagePath}]`),
     ].join('\n\n');
 
+    // --setting-sources '' also hides servers added with `claude mcp add`, so the agent's own come from config.
+    // Only for chat turns: complete() must stay tool-free.
+    const mcpServers = getConfig()?.CLAUDE_CODE_MCP_SERVERS;
+
     const keepsSession = Boolean(resumeSession && sessionId);
     const buildArgs = (claudeSessionId) => [
         ...(model ? ['--model', model] : []),
+        ...(mcpServers ? ['--mcp-config', JSON.stringify({ mcpServers })] : []),
         // ponytail: auto mode hardcoded (a classifier vets risky actions); make configurable if a setup needs another mode.
         '--permission-mode', 'auto',
         '--append-system-prompt', systemInstruction,
@@ -178,7 +181,7 @@ const chat = async (model, systemInstruction, _tools, messages, turnOptions = {}
 };
 
 /**
- * Plain text completion (session diaries, memory flush): no tools, no saved session,
+ * Plain text completion (sleep: diary and memory rewrite): no tools, no saved session,
  * and Claude Code's default system prompt replaced instead of appended to.
  */
 const complete = async (model, prompt, systemPrompt) => {

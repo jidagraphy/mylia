@@ -6,11 +6,11 @@ const { Client, GatewayIntentBits, Partials, Events, MessageFlags } = require('d
 const { chat } = require('./Clients/provider');
 const { appendToHistory, getReplaySize, getTrimmedReplaySize, HISTORY_CHAR_BUDGET, getLastUserMessageTimestamp } = require('./Utility/historyStore');
 const { buildSystemInstruction } = require('./Utility/contextBuilder');
-const { generateSessionDiary } = require('./Tools/compactHistory');
+const { sleep } = require('./Utility/sleep');
 const { checkAndRenewSession, getContextKey, getSessionId } = require('./Utility/sessionManager');
 const { toolDeclarations } = require('./Tools');
 const { log, error: logError } = require('./Utility/logger');
-const { runAgentTurn } = require('./Utility/agentRunner');
+const { runAgentTurn, startSleepTimer } = require('./Utility/agentRunner');
 const { setClient } = require('./Utility/discordClient');
 const { startCronRunner } = require('./Utility/cronRunner');
 
@@ -70,6 +70,7 @@ client.once(Events.ClientReady, async (readyClient) => {
     log('Bot', 'Slash commands registered.');
 
     startCronRunner(readyClient);
+    startSleepTimer();
 });
 
 const handleInteraction = async (interaction) => {
@@ -127,7 +128,7 @@ const handleInteraction = async (interaction) => {
     if (interaction.commandName === 'new') {
         await interaction.deferReply();
         const contextKey = getContextKey(interaction.channel, interaction.user);
-        const { previousSessionId } = await checkAndRenewSession(contextKey, generateSessionDiary, { force: true });
+        const { previousSessionId } = await checkAndRenewSession(contextKey, sleep, { force: true });
         log('Session', `Force renewed session for ${contextKey}. Previous: ${previousSessionId}`);
 
         const firstMessage = interaction.options.getString('message');

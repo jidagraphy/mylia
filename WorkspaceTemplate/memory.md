@@ -1,3 +1,3 @@
-# Agent Memory
+# Memory
 
-This file contains learned facts and observations.
+What stayed with me.

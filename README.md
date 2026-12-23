@@ -4,9 +4,13 @@
 
 ### ✦ My Little AI ✦
 
-> *A lightweight AI agent harness for Discord.*
+> *A personal AI agent that's actually yours.*
 
-**mylia** (pronounced 'maria' or '마리아') gives you a self-hosted AI agent that runs in Discord. It comes with persistent memory, file editing, scheduled tasks, an extensible skill system and optional shell access — all in a minimal, low-dependency package.
+Everyone is launching a personal AI agent. **mylia** is the one you own. It lives on your own machine, even a Raspberry Pi or an old phone, and talks to you on Discord. It remembers you, does things on schedule, and sleeps on what happened that day.
+
+Its whole mind is a folder of text files you can open and edit. No app, no waitlist, no subscription to us. Bring any model: a free one, a local one, or your own Claude plan.
+
+Free and open source. Pronounced *maria* (마리아), short for **My Little AI**.
 
 </div>
 
@@ -21,6 +25,7 @@ This is a work in progress! Gemini, OpenRouter, Ollama and Claude Code are suppo
 >
 > **Claude Code mode keeps full disk access.** Claude Code's own tools can read, write and run anything your user account can. mylia's limits don't apply, so you're trusting Claude Code with your system.
 
+- **Sleep.** After 8 quiet hours, or on `/new`, the agent writes its diary in its own voice and sorts its memory: merging, correcting, letting small things fade. See [Memory and sleep](#memory-and-sleep).
 - **Separate workspace.** The agent's files now live in their own folder (default `~/mylia/`), apart from mylia's config and logs in `~/.mylia/`. See [Folders](#folders).
 - **Claude Code as the AI engine.** Run mylia on your own logged-in [Claude Code](https://code.claude.com/docs). See [Claude Code provider](#claude-code-provider).
 
@@ -69,7 +74,7 @@ mylia config               # Edit settings
 mylia install-skill <url>  # Install a skill from GitHub
 ```
 
-Mention the bot in Discord to chat. `/new` starts a fresh session.
+Mention the bot in Discord to chat. `/new` ends the session (the agent sleeps on it) and starts a fresh one.
 
 ---
 
@@ -79,11 +84,11 @@ Mention the bot in Discord to chat. `/new` starts a fresh session.
 
 | | |
 |---|---|
-| `agent.md` | System prompt: the agent's rules (`agent-claudecode.md` in Claude Code mode) |
-| `soul.md` | Personality and tone |
-| `user.md` | About you |
-| `memory.md` | Long-term memory |
-| `Memory/` | Session diaries, written automatically |
+| `agent.md` | What it can do: tools, rules, setup (`agent-claudecode.md` in Claude Code mode) |
+| `soul.md` | How it began: personality and tone. Changes only when you say so |
+| `user.md` | Who you are |
+| `memory.md` | What stayed with it |
+| `Memory/` | Everything that happened: one diary per session, plus `Backups/` of the two files above |
 | `Skills/` | Installed skills |
 
 **`~/.mylia/`** — mylia's own files. The agent's file tools can't touch them.
@@ -97,6 +102,21 @@ Mention the bot in Discord to chat. `/new` starts a fresh session.
 
 **Upgrading from before 2026.12.10:** with no `WORKSPACE` in config, everything stays in `~/.mylia/` as before. To split, stop mylia, move the workspace files above into a new folder, and set `"WORKSPACE"` to it. `agent.md`, `agent-claudecode.md` and `Skills/skill-creator/SKILL.md` are only copied when missing: delete them (if you haven't edited them) to get the latest versions.
 
+**Upgrading from before sleep:** to get the new `agent.md` / `agent-claudecode.md`, delete yours (if you haven't edited them) and restart. An existing config keeps its own `inactiveTimeoutHours`; set it to `8` to match the new default.
+
+---
+
+## Memory and sleep
+
+A conversation continues until it has been quiet for `agent.inactiveTimeoutHours` (default 8), or until `/new`. Then the agent sleeps:
+
+1. **Diary.** It writes about the conversation in first person, as the character in `soul.md`, to `Memory/`.
+2. **Sorting.** It rewrites `memory.md`: merges duplicates, fixes what's outdated, lets small things go. Facts about you move to `user.md`.
+
+The previous versions are saved in `Memory/Backups/`, and a rewrite that comes back broken or suspiciously short is thrown away. `soul.md` is never touched. What fades from `memory.md` can still be found: diaries and chat logs are kept and searchable.
+
+Crons don't count as conversation, so a channel with only scheduled posts never triggers it. Each sleep costs two model calls. If they fail (usage limit, expired login), it tries again an hour later.
+
 ---
 
 ## Tools
@@ -108,7 +128,7 @@ Mention the bot in Discord to chat. `/new` starts a fresh session.
 | `send_attachment` | Attach a file to the next Discord reply |
 | `web_fetch` | Fetch a web page as clean text |
 | `search_memory` | Search past diaries and chat logs in the current channel |
-| `compact_history` | Summarize the session into a diary |
+| `compact_history` | End the session: diary, memory sorting, fresh start |
 | `view_skill` | Read a skill's instructions |
 | `create_cron` / `list_crons` / `delete_cron` | Manage scheduled tasks |
 | `execute_shell` | Run shell commands, unsandboxed. **Off by default** |
@@ -193,7 +213,7 @@ The last two are optional. Set `CLAUDE_CODE_BIN` to a full path if `claude` isn'
 | Sending files to Discord | `send_attachment` | Not supported |
 
 - **Full disk access:** Claude Code can read, write and run anything your user can, including `~/.mylia/config.json` and anything `sudo` allows without a password. Runs use Claude Code's `auto` permission mode, where a classifier blocks risky actions; beyond that, you're trusting Claude with your system. If that's too much, run mylia as a user with less access.
-- **Sessions:** each mylia session is one Claude Code session; `/new` or the idle timeout starts a fresh one. A cron with `includeHistory: true` continues its channel's session.
+- **Sessions:** each mylia session is one Claude Code session; after [sleep](#memory-and-sleep) a fresh one starts. A cron with `includeHistory: true` continues its channel's session.
 - **Isolation:** your own Claude Code settings (global `CLAUDE.md`, hooks, plugins) and Claude's auto-memory are off for these runs; `memory.md` stays the only memory.
 - **MCP servers:** servers added with `claude mcp add` aren't loaded either. To give the agent MCP servers (e.g. a browser via [Playwright MCP](https://github.com/microsoft/playwright-mcp)), add them under `CLAUDE_CODE_MCP_SERVERS` in config, in the same shape as the `mcpServers` object in MCP setup instructions:
   ```json
