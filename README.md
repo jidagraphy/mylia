@@ -121,6 +121,8 @@ Crons don't count as conversation, so a channel with only scheduled posts never 
 
 ## Tools
 
+> **Not used in Claude Code mode.** Claude Code brings its own tools, so none of these (or `disabled_tools`) apply there. See [how it differs](#claude-code-provider).
+
 | Tool | Description |
 |------|-------------|
 | `read_file` / `edit_file` | Read a file, or append / replace exact text (backs up to `.bak`) |
